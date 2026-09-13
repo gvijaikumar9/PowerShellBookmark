@@ -6,6 +6,8 @@ Save, recall, and run your favourite command-line commands. Bookmark any command
 
 PowerShell gives you *history* (Ctrl+R) and *profile functions*, but nothing in between: no named, curated, quick-recall list of the commands you actually reuse. This fills that gap.
 
+![The bookmark picker — press Ctrl+B](assets/picker.png)
+
 ## Install
 
 ```powershell
@@ -53,6 +55,8 @@ bm push -Copy      # copy the command to the clipboard instead of running it
 ```
 
 **Tab completion** works on `bm`, `Invoke-Bookmark`, `Set-Bookmark`, `Rename-Bookmark`, and `Remove-Bookmark` — press Tab to cycle your saved names.
+
+![Get-Bookmark table](assets/list.png)
 
 Press **Ctrl+B** to open the picker and **insert** the chosen command onto your prompt, ready to review and edit before you press Enter.
 
