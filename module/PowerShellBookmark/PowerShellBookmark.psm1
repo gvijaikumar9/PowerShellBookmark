@@ -323,8 +323,60 @@ function Rename-Bookmark {
   }
 }
 
+function Get-BookmarkStorePath {
+  <#
+  .SYNOPSIS Return the path to the bookmarks JSON file (so you can open it in any editor).
+  .EXAMPLE code (Get-BookmarkStorePath)
+  #>
+  [CmdletBinding()]
+  param()
+  storePath
+}
+
+function Show-BookmarkStore {
+  <#
+  .SYNOPSIS Open the bookmarks JSON file in an editor for bulk editing (rename, retag, reorder, delete many at once).
+  .DESCRIPTION Edits take effect on the next bookmark command - nothing to reload. Run Test-BookmarkStore afterwards to confirm the JSON is still valid.
+  .EXAMPLE Show-BookmarkStore
+  .EXAMPLE Show-BookmarkStore -Editor notepad
+  #>
+  [CmdletBinding()]
+  param([string]$Editor)
+  $path = storePath
+  if (-not (Test-Path $path)) {
+    $dir = Split-Path -Parent $path
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    Set-Content -Path $path -Value '[]' -Encoding UTF8
+  }
+  $ed = $Editor
+  if (-not $ed) { $ed = $env:EDITOR }
+  if (-not $ed -and (Get-Command code -ErrorAction Ignore)) { $ed = 'code' }
+  if ($ed) { & $ed $path } else { Invoke-Item $path }
+  Write-Host "Editing $path" -ForegroundColor Cyan
+  Write-Host 'Bulk-edit names, tags, or commands - changes apply on your next bookmark command. Run Test-BookmarkStore to validate.' -ForegroundColor DarkGray
+}
+
+function Test-BookmarkStore {
+  <#
+  .SYNOPSIS Validate the bookmarks JSON and report how many bookmarks it holds (run after a bulk edit).
+  .EXAMPLE Test-BookmarkStore
+  #>
+  [CmdletBinding()]
+  param()
+  $path = storePath
+  if (-not (Test-Path $path)) { Write-Host "No bookmark store yet at $path." -ForegroundColor Yellow; return $true }
+  try {
+    $data = @((Get-Content -Raw -Path $path | ConvertFrom-Json))
+    Write-Host "OK - $($data.Count) bookmark(s) in $path" -ForegroundColor Green
+    $true
+  } catch {
+    Write-Warning "Invalid JSON in $path`: $($_.Exception.Message)"
+    $false
+  }
+}
+
 Set-Alias -Name bm  -Value Invoke-Bookmark
 Set-Alias -Name bms -Value Save-Bookmark
 Set-Alias -Name bml -Value Get-Bookmark
 
-Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Set-Bookmark, Rename-Bookmark, Invoke-Bookmark, Remove-Bookmark, Enable-BookmarkKeys -Alias bm, bms, bml
+Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Set-Bookmark, Rename-Bookmark, Invoke-Bookmark, Remove-Bookmark, Show-BookmarkStore, Get-BookmarkStorePath, Test-BookmarkStore, Enable-BookmarkKeys -Alias bm, bms, bml

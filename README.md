@@ -65,6 +65,17 @@ A single JSON file, so it is easy to read, edit, and sync (drop it in OneDrive o
 - default: `%APPDATA%\PowerShellBookmark\bookmarks.json`
 - override with the `POWERSHELLBOOKMARK_PATH` environment variable
 
+### Bulk editing
+
+Because it is just JSON, you can open it and change many bookmarks at once — rename, re-tag, reorder, or delete in bulk. Changes take effect on your next command (no reload):
+
+```powershell
+Show-BookmarkStore                 # opens bookmarks.json in your editor
+Show-BookmarkStore -Editor notepad
+Test-BookmarkStore                 # after editing, confirm the JSON still parses
+Get-BookmarkStorePath              # print the path, e.g.  code (Get-BookmarkStorePath)
+```
+
 ## The picker
 
 `Invoke-Bookmark` and Ctrl+B use the best interactive list available: `Out-ConsoleGridView` (from `Microsoft.PowerShell.ConsoleGuiTools`) if installed, else `fzf` if on your PATH, else a plain numbered menu — so it works everywhere with no hard dependency.
@@ -96,6 +107,9 @@ Remove-Bookmark push                                # delete
 | `Rename-Bookmark` | | Rename a bookmark (keeps command / tags / usage) |
 | `Invoke-Bookmark` | `bm` | Run or pick a bookmark; fills `{{placeholders}}`; `-Print` to only return it |
 | `Remove-Bookmark` | | Delete a bookmark |
+| `Show-BookmarkStore` | | Open the JSON in an editor for bulk edits |
+| `Get-BookmarkStorePath` | | Print the JSON file path |
+| `Test-BookmarkStore` | | Validate the JSON after a bulk edit |
 | `Enable-BookmarkKeys` | | Wire the Ctrl+B / Alt+S PSReadLine keys |
 
 ## Tests

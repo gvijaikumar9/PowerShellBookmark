@@ -76,6 +76,29 @@ Describe 'PowerShellBookmark' {
     }
   }
 
+  Context 'store (bulk edit)' {
+    It 'Get-BookmarkStorePath returns the active store path' {
+      Get-BookmarkStorePath | Should -Be $env:POWERSHELLBOOKMARK_PATH
+    }
+    It 'Test-BookmarkStore reports valid JSON' {
+      Save-Bookmark -Name a -Command 'x'
+      Test-BookmarkStore | Should -BeTrue
+    }
+    It 'Test-BookmarkStore flags invalid JSON' {
+      Set-Content -Path $env:POWERSHELLBOOKMARK_PATH -Value '{ this is not json' -Encoding UTF8
+      Test-BookmarkStore -WarningAction SilentlyContinue | Should -BeFalse
+    }
+    It 'picks up a hand-edited (bulk) change on the next read' {
+      Save-Bookmark -Name a -Command 'x' -Tag old
+      # simulate a bulk edit of the JSON file directly
+      $data = Get-Content -Raw $env:POWERSHELLBOOKMARK_PATH | ConvertFrom-Json
+      $data[0].name = 'renamed'; $data[0].tags = @('new')
+      @($data) | ConvertTo-Json -Depth 6 | Set-Content -Path $env:POWERSHELLBOOKMARK_PATH -Encoding UTF8
+      (Get-Bookmark renamed).tags | Should -Be @('new')
+      Get-Bookmark a | Should -BeNullOrEmpty
+    }
+  }
+
   Context 'Invoke-Bookmark' {
     It 'returns the command with -Print and does not run it' {
       Save-Bookmark -Name p -Command 'Write-Output hello'

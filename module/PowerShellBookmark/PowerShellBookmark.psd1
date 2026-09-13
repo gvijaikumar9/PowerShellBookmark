@@ -70,7 +70,8 @@ FormatsToProcess = 'PowerShellBookmark.format.ps1xml'
 
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
 FunctionsToExport = 'Save-Bookmark', 'Get-Bookmark', 'Set-Bookmark', 'Rename-Bookmark',
-               'Invoke-Bookmark', 'Remove-Bookmark', 'Enable-BookmarkKeys'
+               'Invoke-Bookmark', 'Remove-Bookmark', 'Show-BookmarkStore',
+               'Get-BookmarkStorePath', 'Test-BookmarkStore', 'Enable-BookmarkKeys'
 
 # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
 CmdletsToExport = @()
