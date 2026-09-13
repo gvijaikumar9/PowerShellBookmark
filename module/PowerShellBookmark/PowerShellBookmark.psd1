@@ -110,7 +110,7 @@ PrivateData = @{
         # IconUri = ''
 
         # ReleaseNotes of this module
-        # ReleaseNotes = ''
+        ReleaseNotes = 'v1.0.0 - Save, recall, and run favourite commands. Save by name, from the last command, or from history (incl. -AllSessions); recall by name, tab-completion, or a fuzzy picker; edit/rename/bulk-edit; {{placeholders}}; -Copy to clipboard; -Search; frecency sort; concurrent-write safe.'
 
         # Prerelease string of this module
         # Prerelease = ''
