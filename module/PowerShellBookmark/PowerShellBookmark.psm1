@@ -30,6 +30,34 @@ function writeStore {
   , @($Bookmarks) | ConvertTo-Json -Depth 6 | Set-Content -Path $path -Encoding UTF8
 }
 
+# A named mutex serialises read-modify-write across concurrent windows, so two
+# PowerShell windows saving at the same time cannot clobber each other's changes.
+function enterStoreLock {
+  $mutex = [System.Threading.Mutex]::new($false, 'PowerShellBookmark_' + [Math]::Abs((storePath).GetHashCode()))
+  $held = $false
+  try { $held = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $held = $true }
+  [pscustomobject]@{ Mutex = $mutex; Held = $held }
+}
+function exitStoreLock {
+  param($Lock)
+  if ($Lock) {
+    if ($Lock.Held) { try { $Lock.Mutex.ReleaseMutex() } catch { Write-Verbose 'mutex release skipped' } }
+    $Lock.Mutex.Dispose()
+  }
+}
+
+# Atomically bump a bookmark's usage counter (called after a run).
+function bumpUsage {
+  param([Parameter(Mandatory)][string]$Name)
+  $lock = enterStoreLock
+  try {
+    $store = @(readStore)
+    $b = $store | Where-Object name -eq $Name | Select-Object -First 1
+    if ($b) { $b.useCount = [int]$b.useCount + 1; $b.lastUsed = (Get-Date).ToString('o'); writeStore $store }
+  }
+  finally { exitStoreLock $lock }
+}
+
 function makeBookmark {
   param($Name, $Command, $Tag, $Description)
   [pscustomobject]@{
@@ -161,15 +189,18 @@ function Save-Bookmark {
   if (-not $Name) { $Name = Read-Host 'Name for this bookmark' }
   if (-not $Name) { throw 'A name is required.' }
 
-  $store = @(readStore)
-  if (($store | Where-Object name -eq $Name) -and -not $Force) {
-    throw "A bookmark named '$Name' already exists. Use -Force to overwrite."
+  $lock = enterStoreLock
+  try {
+    $store = @(readStore)
+    if (($store | Where-Object name -eq $Name) -and -not $Force) {
+      throw "A bookmark named '$Name' already exists. Use -Force to overwrite."
+    }
+    if ($PSCmdlet.ShouldProcess($Name, 'Save bookmark')) {
+      writeStore (@($store | Where-Object name -ne $Name) + (makeBookmark -Name $Name -Command $Command -Tag $Tag -Description $Description))
+      Write-Host "Saved bookmark '$Name'." -ForegroundColor Green
+    }
   }
-  if ($PSCmdlet.ShouldProcess($Name, 'Save bookmark')) {
-    $store = @($store | Where-Object name -ne $Name) + (makeBookmark -Name $Name -Command $Command -Tag $Tag -Description $Description)
-    writeStore $store
-    Write-Host "Saved bookmark '$Name'." -ForegroundColor Green
-  }
+  finally { exitStoreLock $lock }
 }
 
 function Get-Bookmark {
@@ -179,10 +210,11 @@ function Get-Bookmark {
   .EXAMPLE Get-Bookmark -Tag git
   #>
   [CmdletBinding()]
-  param([Parameter(Position = 0)][string]$Name, [string[]]$Tag)
+  param([Parameter(Position = 0)][string]$Name, [string[]]$Tag, [string]$Search)
   $store = readStore
   if ($Name) { $store = $store | Where-Object { $_.name -like $Name } }
   if ($Tag) { $store = $store | Where-Object { $t = $_.tags; @($Tag | Where-Object { $t -contains $_ }).Count -gt 0 } }
+  if ($Search) { $store = $store | Where-Object { $_.command -like "*$Search*" -or $_.name -like "*$Search*" -or ((@($_.tags) -join ' ') -like "*$Search*") } }
   frecencySort $store | ForEach-Object { if ($_) { $_.PSObject.TypeNames.Insert(0, 'PowerShellBookmark.Bookmark') }; $_ }
 }
 
@@ -195,7 +227,7 @@ function Invoke-Bookmark {
   #>
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '', Justification = 'Running the user''s own saved command is the purpose of this cmdlet.')]
   [CmdletBinding()]
-  param([Parameter(Position = 0)][string]$Name, [switch]$Print)
+  param([Parameter(Position = 0)][string]$Name, [switch]$Print, [switch]$Copy)
   $store = @(readStore)
   if (-not $store) { Write-Warning 'No bookmarks yet. Save one with Save-Bookmark.'; return }
 
@@ -218,11 +250,14 @@ function Invoke-Bookmark {
     $cmd = expandPlaceholders -Command $cmd -Values $vals
   }
 
-  $bm.useCount = [int]$bm.useCount + 1
-  $bm.lastUsed = (Get-Date).ToString('o')
-  writeStore $store
+  bumpUsage -Name $bm.name
 
   if ($Print) { return $cmd }
+  if ($Copy) {
+    if (Get-Command Set-Clipboard -ErrorAction Ignore) { Set-Clipboard -Value $cmd; Write-Host "Copied to clipboard: $cmd" -ForegroundColor Green }
+    else { Write-Warning 'Set-Clipboard is not available here; returning the command instead.'; Write-Output $cmd }
+    return
+  }
   Write-Host "> $cmd" -ForegroundColor Cyan
   Invoke-Expression $cmd
 }
@@ -234,12 +269,16 @@ function Remove-Bookmark {
   #>
   [CmdletBinding(SupportsShouldProcess)]
   param([Parameter(Mandatory, Position = 0)][string]$Name)
-  $store = @(readStore)
-  if (-not ($store | Where-Object name -eq $Name)) { Write-Warning "No bookmark named '$Name'."; return }
-  if ($PSCmdlet.ShouldProcess($Name, 'Remove bookmark')) {
-    writeStore (@($store | Where-Object name -ne $Name))
-    Write-Host "Removed '$Name'." -ForegroundColor Yellow
+  $lock = enterStoreLock
+  try {
+    $store = @(readStore)
+    if (-not ($store | Where-Object name -eq $Name)) { Write-Warning "No bookmark named '$Name'."; return }
+    if ($PSCmdlet.ShouldProcess($Name, 'Remove bookmark')) {
+      writeStore (@($store | Where-Object name -ne $Name))
+      Write-Host "Removed '$Name'." -ForegroundColor Yellow
+    }
   }
+  finally { exitStoreLock $lock }
 }
 
 function Enable-BookmarkKeys {
@@ -286,16 +325,20 @@ function Set-Bookmark {
     [string[]]$Tag,
     [string]$Description
   )
-  $store = @(readStore)
-  $bm = $store | Where-Object name -eq $Name | Select-Object -First 1
-  if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
-  if ($PSCmdlet.ShouldProcess($Name, 'Update bookmark')) {
-    if ($PSBoundParameters.ContainsKey('Command')) { $bm.command = $Command }
-    if ($PSBoundParameters.ContainsKey('Tag')) { $bm.tags = @($Tag | Where-Object { $_ }) }
-    if ($PSBoundParameters.ContainsKey('Description')) { $bm.description = $Description }
-    writeStore $store
-    Write-Host "Updated '$Name'." -ForegroundColor Green
+  $lock = enterStoreLock
+  try {
+    $store = @(readStore)
+    $bm = $store | Where-Object name -eq $Name | Select-Object -First 1
+    if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
+    if ($PSCmdlet.ShouldProcess($Name, 'Update bookmark')) {
+      if ($PSBoundParameters.ContainsKey('Command')) { $bm.command = $Command }
+      if ($PSBoundParameters.ContainsKey('Tag')) { $bm.tags = @($Tag | Where-Object { $_ }) }
+      if ($PSBoundParameters.ContainsKey('Description')) { $bm.description = $Description }
+      writeStore $store
+      Write-Host "Updated '$Name'." -ForegroundColor Green
+    }
   }
+  finally { exitStoreLock $lock }
 }
 
 function Rename-Bookmark {
@@ -309,18 +352,22 @@ function Rename-Bookmark {
     [Parameter(Mandatory, Position = 1)][string]$NewName,
     [switch]$Force
   )
-  $store = @(readStore)
-  $bm = $store | Where-Object name -eq $Name | Select-Object -First 1
-  if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
-  if (($store | Where-Object name -eq $NewName) -and -not $Force) {
-    throw "A bookmark named '$NewName' already exists. Use -Force to overwrite it."
+  $lock = enterStoreLock
+  try {
+    $store = @(readStore)
+    $bm = $store | Where-Object name -eq $Name | Select-Object -First 1
+    if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
+    if (($store | Where-Object name -eq $NewName) -and -not $Force) {
+      throw "A bookmark named '$NewName' already exists. Use -Force to overwrite it."
+    }
+    if ($PSCmdlet.ShouldProcess("$Name -> $NewName", 'Rename bookmark')) {
+      $store = @($store | Where-Object name -ne $NewName)
+      $bm.name = $NewName
+      writeStore $store
+      Write-Host "Renamed '$Name' to '$NewName'." -ForegroundColor Green
+    }
   }
-  if ($PSCmdlet.ShouldProcess("$Name -> $NewName", 'Rename bookmark')) {
-    $store = @($store | Where-Object name -ne $NewName)
-    $bm.name = $NewName
-    writeStore $store
-    Write-Host "Renamed '$Name' to '$NewName'." -ForegroundColor Green
-  }
+  finally { exitStoreLock $lock }
 }
 
 function Get-BookmarkStorePath {
@@ -378,5 +425,17 @@ function Test-BookmarkStore {
 Set-Alias -Name bm  -Value Invoke-Bookmark
 Set-Alias -Name bms -Value Save-Bookmark
 Set-Alias -Name bml -Value Get-Bookmark
+
+# Tab-complete saved bookmark names for the name-taking cmdlets (and the bm alias).
+$BookmarkNameCompleter = {
+  param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+  $null = $commandName, $parameterName, $commandAst, $fakeBoundParameters   # required by the completer signature
+  foreach ($b in (readStore)) {
+    if ($b.name -like "$wordToComplete*") {
+      [System.Management.Automation.CompletionResult]::new($b.name, $b.name, 'ParameterValue', ('{0}  ({1})' -f $b.name, $b.command))
+    }
+  }
+}
+Register-ArgumentCompleter -CommandName Invoke-Bookmark, Remove-Bookmark, Set-Bookmark, Rename-Bookmark, bm -ParameterName Name -ScriptBlock $BookmarkNameCompleter
 
 Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Set-Bookmark, Rename-Bookmark, Invoke-Bookmark, Remove-Bookmark, Show-BookmarkStore, Get-BookmarkStorePath, Test-BookmarkStore, Enable-BookmarkKeys -Alias bm, bms, bml

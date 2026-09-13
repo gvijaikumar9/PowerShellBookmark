@@ -39,6 +39,12 @@ Describe 'PowerShellBookmark' {
       @(Get-Bookmark -Tag git).Count | Should -Be 1
       (Get-Bookmark -Tag git).name | Should -Be 'a'
     }
+    It 'searches command text with -Search' {
+      Save-Bookmark -Name a -Command 'docker run --rm alpine'
+      Save-Bookmark -Name b -Command 'git status'
+      @(Get-Bookmark -Search 'docker').Count | Should -Be 1
+      (Get-Bookmark -Search '--rm').name | Should -Be 'a'
+    }
     It 'removes a bookmark' {
       Save-Bookmark -Name a -Command 'x'
       Remove-Bookmark a -Confirm:$false
@@ -115,6 +121,11 @@ Describe 'PowerShellBookmark' {
       $b = Get-Bookmark p
       [int]$b.useCount | Should -Be 1
       $b.lastUsed | Should -Not -BeNullOrEmpty
+    }
+    It 'copies instead of running with -Copy (and still counts as a use)' {
+      Save-Bookmark -Name p -Command 'Write-Output should-not-run'
+      { Invoke-Bookmark p -Copy -WarningAction SilentlyContinue } | Should -Not -Throw
+      [int](Get-Bookmark p).useCount | Should -Be 1
     }
     It 'sorts by frecency (most used first)' {
       Save-Bookmark -Name low  -Command 'a'

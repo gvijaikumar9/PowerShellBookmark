@@ -41,11 +41,16 @@ Aliases: `bms` = `Save-Bookmark`, `bml` = `Get-Bookmark`, `bm` = `Invoke-Bookmar
 
 ```powershell
 bm push            # run the "push" bookmark (shows the command first)
+bm <Tab>           # Tab-completes your saved bookmark names
 bm                 # no name -> open the picker
 bml                # list all (sorted by frecency: most used + most recent first)
 bml -Tag git       # list one tag
+bml -Search docker # search inside the command text (and names/tags)
 bm push -Print     # just return the command, don't run it
+bm push -Copy      # copy the command to the clipboard instead of running it
 ```
+
+**Tab completion** works on `bm`, `Invoke-Bookmark`, `Set-Bookmark`, `Rename-Bookmark`, and `Remove-Bookmark` — press Tab to cycle your saved names.
 
 Press **Ctrl+B** to open the picker and **insert** the chosen command onto your prompt, ready to review and edit before you press Enter.
 
@@ -92,6 +97,7 @@ Remove-Bookmark push                                # delete
 ## Persistence — everything survives a restart
 
 - **Bookmarks are permanent.** They live in a JSON file, so they persist when you close the window or restart the machine — nothing to configure.
+- **Safe across windows.** Saves are serialised with a named mutex, so two PowerShell windows writing at the same time can't clobber the file.
 - **History across restarts.** `Save-Bookmark -FromHistory -AllSessions` reads PowerShell's own **persistent** history (`(Get-PSReadLineOption).HistorySavePath`), which already survives restarts. To keep a larger history, raise the cap in your `$PROFILE`:
   ```powershell
   Set-PSReadLineOption -MaximumHistoryCount 50000
