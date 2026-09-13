@@ -151,7 +151,7 @@ function Get-Bookmark {
   $store = readStore
   if ($Name) { $store = $store | Where-Object { $_.name -like $Name } }
   if ($Tag) { $store = $store | Where-Object { $t = $_.tags; @($Tag | Where-Object { $t -contains $_ }).Count -gt 0 } }
-  frecencySort $store
+  frecencySort $store | ForEach-Object { if ($_) { $_.PSObject.TypeNames.Insert(0, 'PowerShellBookmark.Bookmark') }; $_ }
 }
 
 function Invoke-Bookmark {

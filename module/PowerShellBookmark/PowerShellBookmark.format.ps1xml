@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>PowerShellBookmark.Bookmark</Name>
+      <ViewSelectedBy>
+        <TypeName>PowerShellBookmark.Bookmark</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Name</Label><Width>18</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Command</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Tags</Label><Width>16</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Uses</Label><Width>5</Width><Alignment>Right</Alignment></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>name</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>command</PropertyName></TableColumnItem>
+              <TableColumnItem><ScriptBlock>@($_.tags) -join ','</ScriptBlock></TableColumnItem>
+              <TableColumnItem><PropertyName>useCount</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>
