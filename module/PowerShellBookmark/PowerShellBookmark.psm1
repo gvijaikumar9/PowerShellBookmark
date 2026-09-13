@@ -93,6 +93,39 @@ function pickBookmark {
   $null
 }
 
+# Generic string picker (for history lines): Out-ConsoleGridView -> fzf -> numbered menu.
+function pickText {
+  param([string[]]$Items, [string]$Title = 'Select')
+  $arr = @($Items)
+  if (-not $arr) { return $null }
+  if (Get-Command Out-ConsoleGridView -ErrorAction Ignore) { return $arr | Out-ConsoleGridView -Title $Title -OutputMode Single }
+  if (Get-Command fzf -ErrorAction Ignore) { return ($arr | fzf) }
+  for ($i = 0; $i -lt $arr.Count; $i++) { Write-Host ('[{0}] {1}' -f ($i + 1), $arr[$i]) }
+  $sel = Read-Host 'Select a number (Enter to cancel)'
+  $n = 0
+  if ([int]::TryParse($sel, [ref]$n) -and $n -ge 1 -and $n -le $arr.Count) { return $arr[$n - 1] }
+  $null
+}
+
+# Recent commands, most-recent first, de-duplicated, capped at $Count.
+# -AllSessions reads PowerShell's PERSISTENT PSReadLine history (survives window close / restart);
+# otherwise it uses the current session's Get-History.
+function getHistoryCommands {
+  param([switch]$AllSessions, [int]$Count = 50)
+  if ($AllSessions) {
+    $path = (Get-PSReadLineOption).HistorySavePath
+    if ($path -and (Test-Path $path)) {
+      $lines = [System.Collections.ArrayList]@(Get-Content -Path $path -ErrorAction SilentlyContinue)
+      $lines.Reverse()
+      return @($lines | Where-Object { $_ -and $_.Trim() } | Select-Object -Unique | Select-Object -First $Count)
+    }
+    Write-Warning 'No persistent PSReadLine history found; using this session only.'
+  }
+  $h = @(Get-History | Select-Object -ExpandProperty CommandLine)
+  [array]::Reverse($h)
+  @($h | Where-Object { $_ } | Select-Object -Unique | Select-Object -First $Count)
+}
+
 # ---------------- public cmdlets ----------------
 
 function Save-Bookmark {
@@ -110,6 +143,8 @@ function Save-Bookmark {
     [string]$Description,
     [switch]$Last,
     [switch]$FromHistory,
+    [switch]$AllSessions,
+    [int]$Count = 50,
     [switch]$Force
   )
   if ($Last) {
@@ -117,13 +152,10 @@ function Save-Bookmark {
     if (-not $Command) { throw 'No previous command in history to bookmark.' }
   }
   elseif ($FromHistory) {
-    $recent = Get-History | Select-Object -ExpandProperty CommandLine -Unique
+    $recent = getHistoryCommands -AllSessions:$AllSessions -Count $Count
     if (-not $recent) { throw 'No command history available.' }
-    for ($i = 0; $i -lt @($recent).Count; $i++) { Write-Host ('[{0}] {1}' -f ($i + 1), @($recent)[$i]) }
-    $pick = Read-Host 'Pick a command to bookmark (number)'
-    $n = 0
-    if (-not ([int]::TryParse($pick, [ref]$n) -and $n -ge 1 -and $n -le @($recent).Count)) { return }
-    $Command = @($recent)[$n - 1]
+    $Command = pickText -Items $recent -Title 'Pick a command to bookmark'
+    if (-not $Command) { return }
   }
   if (-not $Command) { throw 'Provide a -Command, or use -Last / -FromHistory.' }
   if (-not $Name) { $Name = Read-Host 'Name for this bookmark' }
@@ -241,8 +273,58 @@ function Enable-BookmarkKeys {
   Write-Host "Bookmark keys enabled: $PickerKey = picker, $SaveKey = save current line." -ForegroundColor Green
 }
 
+function Set-Bookmark {
+  <#
+  .SYNOPSIS Edit an existing bookmark's command, tags, or description. Keeps its usage stats.
+  .EXAMPLE Set-Bookmark push -Command 'git push origin HEAD'
+  .EXAMPLE Set-Bookmark push -Tag git,daily
+  #>
+  [CmdletBinding(SupportsShouldProcess)]
+  param(
+    [Parameter(Mandatory, Position = 0)][string]$Name,
+    [Parameter(Position = 1)][string]$Command,
+    [string[]]$Tag,
+    [string]$Description
+  )
+  $store = @(readStore)
+  $bm = $store | Where-Object name -eq $Name | Select-Object -First 1
+  if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
+  if ($PSCmdlet.ShouldProcess($Name, 'Update bookmark')) {
+    if ($PSBoundParameters.ContainsKey('Command')) { $bm.command = $Command }
+    if ($PSBoundParameters.ContainsKey('Tag')) { $bm.tags = @($Tag) }
+    if ($PSBoundParameters.ContainsKey('Description')) { $bm.description = $Description }
+    writeStore $store
+    Write-Host "Updated '$Name'." -ForegroundColor Green
+  }
+}
+
+function Rename-Bookmark {
+  <#
+  .SYNOPSIS Rename a bookmark, keeping its command, tags, and usage stats.
+  .EXAMPLE Rename-Bookmark push push-main
+  #>
+  [CmdletBinding(SupportsShouldProcess)]
+  param(
+    [Parameter(Mandatory, Position = 0)][string]$Name,
+    [Parameter(Mandatory, Position = 1)][string]$NewName,
+    [switch]$Force
+  )
+  $store = @(readStore)
+  $bm = $store | Where-Object name -eq $Name | Select-Object -First 1
+  if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
+  if (($store | Where-Object name -eq $NewName) -and -not $Force) {
+    throw "A bookmark named '$NewName' already exists. Use -Force to overwrite it."
+  }
+  if ($PSCmdlet.ShouldProcess("$Name -> $NewName", 'Rename bookmark')) {
+    $store = @($store | Where-Object name -ne $NewName)
+    $bm.name = $NewName
+    writeStore $store
+    Write-Host "Renamed '$Name' to '$NewName'." -ForegroundColor Green
+  }
+}
+
 Set-Alias -Name bm  -Value Invoke-Bookmark
 Set-Alias -Name bms -Value Save-Bookmark
 Set-Alias -Name bml -Value Get-Bookmark
 
-Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Invoke-Bookmark, Remove-Bookmark, Enable-BookmarkKeys -Alias bm, bms, bml
+Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Set-Bookmark, Rename-Bookmark, Invoke-Bookmark, Remove-Bookmark, Enable-BookmarkKeys -Alias bm, bms, bml

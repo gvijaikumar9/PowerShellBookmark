@@ -49,6 +49,33 @@ Describe 'PowerShellBookmark' {
     }
   }
 
+  Context 'Set-Bookmark / Rename-Bookmark' {
+    It 'edits the command but keeps usage stats' {
+      Save-Bookmark -Name p -Command 'old'
+      Invoke-Bookmark p -Print | Out-Null            # useCount -> 1
+      Set-Bookmark p -Command 'new'
+      $b = Get-Bookmark p
+      $b.command | Should -Be 'new'
+      [int]$b.useCount | Should -Be 1                # stat preserved
+    }
+    It 'edits tags' {
+      Save-Bookmark -Name p -Command 'x' -Tag a
+      Set-Bookmark p -Tag b, c
+      (Get-Bookmark p).tags | Should -Be @('b', 'c')
+    }
+    It 'renames a bookmark and keeps its command' {
+      Save-Bookmark -Name old -Command 'git status'
+      Rename-Bookmark old new
+      Get-Bookmark old | Should -BeNullOrEmpty
+      (Get-Bookmark new).command | Should -Be 'git status'
+    }
+    It 'refuses to rename over an existing name without -Force' {
+      Save-Bookmark -Name a -Command '1'
+      Save-Bookmark -Name b -Command '2'
+      { Rename-Bookmark a b } | Should -Throw
+    }
+  }
+
   Context 'Invoke-Bookmark' {
     It 'returns the command with -Print and does not run it' {
       Save-Bookmark -Name p -Command 'Write-Output hello'

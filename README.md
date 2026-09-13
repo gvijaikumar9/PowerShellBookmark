@@ -28,7 +28,9 @@ git push origin main
 Save-Bookmark -Last -Name push -Tag git
 
 # pick one from your recent history to bookmark
-Save-Bookmark -FromHistory
+Save-Bookmark -FromHistory                  # this window's history
+Save-Bookmark -FromHistory -AllSessions     # history from ALL past windows (survives restarts)
+Save-Bookmark -FromHistory -Count 100       # show more candidates (default 50)
 ```
 
 While typing a command, press **Alt+S** to save the current line as a bookmark.
@@ -67,12 +69,31 @@ A single JSON file, so it is easy to read, edit, and sync (drop it in OneDrive o
 
 `Invoke-Bookmark` and Ctrl+B use the best interactive list available: `Out-ConsoleGridView` (from `Microsoft.PowerShell.ConsoleGuiTools`) if installed, else `fzf` if on your PATH, else a plain numbered menu — so it works everywhere with no hard dependency.
 
+## Editing bookmarks
+
+```powershell
+Set-Bookmark push -Command 'git push origin HEAD'   # change the command, keep the stats
+Set-Bookmark push -Tag git,daily                    # change the tags
+Rename-Bookmark push push-main                      # rename, keep command/tags/usage
+Remove-Bookmark push                                # delete
+```
+
+## Persistence — everything survives a restart
+
+- **Bookmarks are permanent.** They live in a JSON file, so they persist when you close the window or restart the machine — nothing to configure.
+- **History across restarts.** `Save-Bookmark -FromHistory -AllSessions` reads PowerShell's own **persistent** history (`(Get-PSReadLineOption).HistorySavePath`), which already survives restarts. To keep a larger history, raise the cap in your `$PROFILE`:
+  ```powershell
+  Set-PSReadLineOption -MaximumHistoryCount 50000
+  ```
+
 ## Commands
 
 | Command | Alias | Does |
 |---|---|---|
-| `Save-Bookmark` | `bms` | Save a command (`-Last`, `-FromHistory`, `-Tag`, `-Force`) |
-| `Get-Bookmark` | `bml` | List / search (`-Tag`), sorted by frecency |
+| `Save-Bookmark` | `bms` | Save a command (`-Last`, `-FromHistory` `-AllSessions` `-Count`, `-Tag`, `-Force`) |
+| `Get-Bookmark` | `bml` | List / search (`-Tag`), sorted by frecency, tidy table |
+| `Set-Bookmark` | | Edit an existing bookmark's command / tags / description (keeps stats) |
+| `Rename-Bookmark` | | Rename a bookmark (keeps command / tags / usage) |
 | `Invoke-Bookmark` | `bm` | Run or pick a bookmark; fills `{{placeholders}}`; `-Print` to only return it |
 | `Remove-Bookmark` | | Delete a bookmark |
 | `Enable-BookmarkKeys` | | Wire the Ctrl+B / Alt+S PSReadLine keys |
