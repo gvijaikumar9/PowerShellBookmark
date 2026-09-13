@@ -44,8 +44,13 @@ Describe 'PowerShellBookmark' {
       Remove-Bookmark a -Confirm:$false
       @(Get-Bookmark).Count | Should -Be 0
     }
-    It 'requires a command source' {
-      { Save-Bookmark -Name a } | Should -Throw
+    It 'does nothing (warns) when no command source is given' {
+      Save-Bookmark -Name a -WarningAction SilentlyContinue
+      @(Get-Bookmark).Count | Should -Be 0
+    }
+    It 'saves with no tag as an empty list (not [null])' {
+      Save-Bookmark -Name a -Command 'x'
+      @((Get-Bookmark a).tags).Count | Should -Be 0
     }
   }
 

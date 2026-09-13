@@ -35,7 +35,7 @@ function makeBookmark {
   [pscustomobject]@{
     name        = $Name
     command     = $Command
-    tags        = @($Tag)
+    tags        = @($Tag | Where-Object { $_ })
     description  = $Description
     created     = (Get-Date).ToString('o')
     lastUsed    = $null
@@ -157,7 +157,7 @@ function Save-Bookmark {
     $Command = pickText -Items $recent -Title 'Pick a command to bookmark'
     if (-not $Command) { return }
   }
-  if (-not $Command) { throw 'Provide a -Command, or use -Last / -FromHistory.' }
+  if (-not $Command) { Write-Warning "Provide a command, or use -Last / -FromHistory. Example: bms push 'git push origin main'"; return }
   if (-not $Name) { $Name = Read-Host 'Name for this bookmark' }
   if (-not $Name) { throw 'A name is required.' }
 
@@ -291,7 +291,7 @@ function Set-Bookmark {
   if (-not $bm) { Write-Warning "No bookmark named '$Name'."; return }
   if ($PSCmdlet.ShouldProcess($Name, 'Update bookmark')) {
     if ($PSBoundParameters.ContainsKey('Command')) { $bm.command = $Command }
-    if ($PSBoundParameters.ContainsKey('Tag')) { $bm.tags = @($Tag) }
+    if ($PSBoundParameters.ContainsKey('Tag')) { $bm.tags = @($Tag | Where-Object { $_ }) }
     if ($PSBoundParameters.ContainsKey('Description')) { $bm.description = $Description }
     writeStore $store
     Write-Host "Updated '$Name'." -ForegroundColor Green
