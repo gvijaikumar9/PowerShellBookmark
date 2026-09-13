@@ -39,6 +39,12 @@ Describe 'PowerShellBookmark' {
       @(Get-Bookmark -Tag git).Count | Should -Be 1
       (Get-Bookmark -Tag git).name | Should -Be 'a'
     }
+    It 'preserves a multiline command through save / read / run' {
+      $multi = "Get-Process |`n  Where-Object CPU -gt 10 |`n  Select-Object Name"
+      Save-Bookmark -Name proc -Command $multi
+      (Get-Bookmark proc).command | Should -Be $multi
+      Invoke-Bookmark proc -Print | Should -Be $multi
+    }
     It 'searches command text with -Search' {
       Save-Bookmark -Name a -Command 'docker run --rm alpine'
       Save-Bookmark -Name b -Command 'git status'

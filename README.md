@@ -1,5 +1,7 @@
 # PowerShellBookmark
 
+[![CI](https://github.com/gvijaikumar9/PowerShellBookmark/actions/workflows/ci.yml/badge.svg)](https://github.com/gvijaikumar9/PowerShellBookmark/actions/workflows/ci.yml)
+
 Save, recall, and run your favourite command-line commands. Bookmark any command — or the one you just ran — recall it by name or from a picker, fill in `{{placeholders}}`, and promote things from your shell history into a curated favourites list.
 
 PowerShell gives you *history* (Ctrl+R) and *profile functions*, but nothing in between: no named, curated, quick-recall list of the commands you actually reuse. This fills that gap.
