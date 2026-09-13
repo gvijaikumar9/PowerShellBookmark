@@ -1,0 +1,4 @@
+# Local test / working artifacts
+*.user
+TestResults/
+.vs/
