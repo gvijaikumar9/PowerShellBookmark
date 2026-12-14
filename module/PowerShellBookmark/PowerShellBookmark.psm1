@@ -438,4 +438,8 @@ $BookmarkNameCompleter = {
 }
 Register-ArgumentCompleter -CommandName Invoke-Bookmark, Remove-Bookmark, Set-Bookmark, Rename-Bookmark, bm -ParameterName Name -ScriptBlock $BookmarkNameCompleter
 
-Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Set-Bookmark, Rename-Bookmark, Invoke-Bookmark, Remove-Bookmark, Show-BookmarkStore, Get-BookmarkStorePath, Test-BookmarkStore, Enable-BookmarkKeys -Alias bm, bms, bml
+# Optional terminal UI (Show-BookmarkUI / bmui). Defined in a separate file; it only
+# declares functions here - Terminal.Gui is loaded lazily when the UI actually runs.
+. (Join-Path $PSScriptRoot 'PowerShellBookmark.UI.ps1')
+
+Export-ModuleMember -Function Save-Bookmark, Get-Bookmark, Set-Bookmark, Rename-Bookmark, Invoke-Bookmark, Remove-Bookmark, Show-BookmarkStore, Get-BookmarkStorePath, Test-BookmarkStore, Enable-BookmarkKeys, Show-BookmarkUI -Alias bm, bms, bml, bmui

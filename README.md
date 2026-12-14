@@ -91,6 +91,26 @@ Get-BookmarkStorePath              # print the path, e.g.  code (Get-BookmarkSto
 
 `Invoke-Bookmark` and Ctrl+B use the best interactive list available: `Out-ConsoleGridView` (from `Microsoft.PowerShell.ConsoleGuiTools`) if installed, else `fzf` if on your PATH, else a plain numbered menu — so it works everywhere with no hard dependency.
 
+## Terminal UI (optional)
+
+For a full-screen, keyboard-driven view, `Show-BookmarkUI` (alias `bmui`) opens a retro, Turbo-Vision-style cockpit — a menu bar, a bookmarks table, a live detail pane, and function-key shortcuts — without leaving the console.
+
+```powershell
+Show-BookmarkUI     # or: bmui
+```
+
+![The Show-BookmarkUI terminal UI](assets/ui.png)
+
+- **F2** Add · **F3** Edit · **F4** Rename · **F6** Copy · **F7** Details · **F8** Remove · **F5** Refresh · **F9** Menu · **Ctrl+Q** Quit
+- **Arrow keys** move the selection; the detail pane below follows, showing the full command, tags, description, and usage stats.
+- **Enter** runs the selected bookmark: it closes the UI and executes in your current session, so `{{placeholders}}` prompt normally and usage stats update.
+
+It is built on **Terminal.Gui**, which ships with `Microsoft.PowerShell.ConsoleGuiTools`. That module is an **optional dependency**, loaded only when the UI runs — the core cmdlets stay dependency-free. If it is missing, `Show-BookmarkUI` tells you how to install it:
+
+```powershell
+Install-Module Microsoft.PowerShell.ConsoleGuiTools -Scope CurrentUser
+```
+
 ## Editing bookmarks
 
 ```powershell
@@ -123,6 +143,7 @@ Remove-Bookmark push                                # delete
 | `Get-BookmarkStorePath` | | Print the JSON file path |
 | `Test-BookmarkStore` | | Validate the JSON after a bulk edit |
 | `Enable-BookmarkKeys` | | Wire the Ctrl+B / Alt+S PSReadLine keys |
+| `Show-BookmarkUI` | `bmui` | Open the full-screen terminal UI (needs `Microsoft.PowerShell.ConsoleGuiTools`) |
 
 ## Tests
 
