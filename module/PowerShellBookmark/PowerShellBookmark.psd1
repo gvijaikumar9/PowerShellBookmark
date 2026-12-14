@@ -12,7 +12,7 @@
 RootModule = 'PowerShellBookmark.psm1'
 
 # Version number of this module.
-ModuleVersion = '1.0.0'
+ModuleVersion = '1.1.0'
 
 # Supported PSEditions
 # CompatiblePSEditions = @()
@@ -71,7 +71,8 @@ FormatsToProcess = 'PowerShellBookmark.format.ps1xml'
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
 FunctionsToExport = 'Save-Bookmark', 'Get-Bookmark', 'Set-Bookmark', 'Rename-Bookmark',
                'Invoke-Bookmark', 'Remove-Bookmark', 'Show-BookmarkStore',
-               'Get-BookmarkStorePath', 'Test-BookmarkStore', 'Enable-BookmarkKeys'
+               'Get-BookmarkStorePath', 'Test-BookmarkStore', 'Enable-BookmarkKeys',
+               'Show-BookmarkUI'
 
 # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
 CmdletsToExport = @()
@@ -80,7 +81,7 @@ CmdletsToExport = @()
 # VariablesToExport = @()
 
 # Aliases to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no aliases to export.
-AliasesToExport = 'bm', 'bms', 'bml'
+AliasesToExport = 'bm', 'bms', 'bml', 'bmui'
 
 # DSC resources to export from this module
 # DscResourcesToExport = @()
@@ -89,7 +90,8 @@ AliasesToExport = 'bm', 'bms', 'bml'
 # ModuleList = @()
 
 # List of all files packaged with this module
-# FileList = @()
+FileList = 'PowerShellBookmark.psm1', 'PowerShellBookmark.psd1',
+           'PowerShellBookmark.format.ps1xml', 'PowerShellBookmark.UI.ps1'
 
 # Private data to pass to the module specified in RootModule/ModuleToProcess. This may also contain a PSData hashtable with additional module metadata used by PowerShell.
 PrivateData = @{
@@ -97,8 +99,8 @@ PrivateData = @{
     PSData = @{
 
         # Tags applied to this module. These help with module discovery in online galleries.
-        Tags = 'bookmark', 'favourites', 'favorites', 'history', 'commands', 
-               'productivity', 'PSReadLine', 'CLI', 'snippets'
+        Tags = 'bookmark', 'favourites', 'favorites', 'history', 'commands',
+               'productivity', 'PSReadLine', 'CLI', 'snippets', 'TUI', 'Terminal-Gui'
 
         # A URL to the license for this module.
         LicenseUri = 'https://github.com/gvijaikumar9/PowerShellBookmark/blob/main/LICENSE'
@@ -110,10 +112,26 @@ PrivateData = @{
         # IconUri = ''
 
         # ReleaseNotes of this module
-        ReleaseNotes = 'v1.0.0 - Save, recall, and run favourite commands. Save by name, from the last command, or from history (incl. -AllSessions); recall by name, tab-completion, or a fuzzy picker; edit/rename/bulk-edit; {{placeholders}}; -Copy to clipboard; -Search; frecency sort; concurrent-write safe.'
+        ReleaseNotes = @'
+v1.1.0 - New: Show-BookmarkUI (alias bmui) - an optional retro terminal UI (menu bar,
+table, live detail pane, function-key shortcuts) built on Terminal.Gui. Add/edit/rename/
+remove/copy/view/run bookmarks from a text-mode window; Run executes in your current
+session. Terminal.Gui is an OPTIONAL dependency, loaded only when the UI runs
+(Install-Module Microsoft.PowerShell.ConsoleGuiTools); the core cmdlets stay
+dependency-free. No breaking changes.
+
+v1.0.0 - Save, recall, and run favourite commands. Save by name, from the last command,
+or from history (incl. -AllSessions); recall by name, tab-completion, or a fuzzy picker;
+edit/rename/bulk-edit; {{placeholders}}; -Copy to clipboard; -Search; frecency sort;
+concurrent-write safe.
+'@
 
         # Prerelease string of this module
         # Prerelease = ''
+
+        # NOTE: Microsoft.PowerShell.ConsoleGuiTools is an OPTIONAL dependency used only
+        # by Show-BookmarkUI. It is intentionally NOT in RequiredModules so the core
+        # cmdlets install dependency-free; the UI loads it on demand.
 
         # Flag to indicate whether the module requires explicit user acceptance for install/update/save
         # RequireLicenseAcceptance = $false
